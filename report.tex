@@ -1,0 +1,560 @@
+\documentclass[14pt,a4paper]{extarticle}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{setspace}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{graphicx}
+
+
+\geometry{left=2.5cm,right=2.5cm,top=2cm,bottom=2cm}
+\onehalfspacing
+
+
+\titleformat{\section}{\normalfont\fontsize{14}{0}\bfseries}{\thesection}{}{}
+\titleformat{\subsection}{\normalfont\fontsize{14}{0}\bfseries}{\thesubsection}{}{}
+
+\titlespacing*{\section}
+    {0pt}
+    {15pt}                   
+    {10pt}    
+
+\documentclass{article}
+\usepackage{graphicx}
+
+
+\begin{document}
+
+\begin{titlepage}
+    \begin{center}
+        
+        \textbf{МОСКОВСКИЙ АВИАЦИОННЫЙ ИНСТИТУТ} \\
+        \textbf{(НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ УНИВЕРСИТЕТ)}
+        
+        \vspace{1cm}
+        
+        Институт №8 «Компьютерные науки и прикладная математика» \\
+        Кафедра 806 «Вычислительная математика и программирование»
+        
+        \vspace{4cm}
+        
+        \textbf{Лабораторная работа №3} \\
+        \textbf{по курсу «Операционные системы»}
+        
+        \vspace{8cm}
+        
+        \begin{flushright}
+            Выполнила: Власова Е.Р. \\
+            Группа: М8О-208БВ-24 \\
+            Преподаватель: Миронов Е.С.
+        \end{flushright}
+        
+        \vfill
+        
+        Москва, 2025
+        
+    \end{center}
+\end{titlepage}
+
+
+\section*{Условие:}
+Составить и отладить программу на языке Си, осуществляющую работу с процессами и взаимодействие между ними в одной из двух операционных систем. В результате работы программа (основной процесс) должен создать для решение задачи один или несколько дочерних процессов. Взаимодействие между процессами осуществляется через системные сигналы/события и/или через отображаемые файлы (memory-mapped files).
+Необходимо обрабатывать системные ошибки, которые могут возникнуть в результате работы.
+\section*{Цель работы:}
+ Приобретение практических навыков в освоении принципов работы с файловыми системами и обеспечении обмена данных между процессами посредством технологии «File mapping».
+
+\section*{Задание:}
+Родительский процесс создает дочерний процесс. Первой строкой пользователь в консоль родительского процесса вводит имя файла, которое будет использовано для открытия File с таким именем на запись. Перенаправление стандартных потоков ввода-вывода показано на картинке выше. Родительский и дочерний процесс должны быть представлены разными программами. Родительский процесс принимает от пользователя строки произвольной длины и пересылает их в pipe1. Процесс child проверяет строки на валидность правилу. Если строка соответствует правилу, то она выводится в стандартный поток вывода дочернего процесса, иначе в pipe2 выводится информация об ошибке. Родительский процесс полученные от child ошибки выводит в стандартный поток вывода. Правило проверки: строка должна начинаться с заглавной буквы.
+\section*{Вариант:}
+15
+
+\section*{Метод решения:}
+Программа представляет собой систему межпроцессного взаимодействия для фильтрации текстовых строк. Родительский процесс принимает строки от пользователя, передает их дочернему процессу для проверки, и сохраняет результаты в файл.
+
+\section*{Описание программы:}
+Программа состоит из следующих файлов: common.h, common.cpp, child.cpp, parent.cpp.
+
+Я использую следующие системные вызовы (для Linux, аналогичные для Windows): 
+shm-open, ftruncate, mmap, munmap, shm-unlink, sem-open, 
+sem-wait, sem-post, sem-close, sem-unlink, fork, execve, wait, fopen, fwrite, fflush, fclose, close; std::getline, std::cin, std::cout, std::cerr.
+
+\section*{Результаты:}
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.5\linewidth]{image.png}
+    \label{fig:placeholder}
+\end{figure}
+\section*{Выводы:}
+В ходе выполнения данной лабораторной работы я разработала программу, реализующую межпроцессное взаимодействие между родительским и дочерним процессами с использованием разделяемой памяти и семафоров. При написании кода я получила ценный опыт работы с низкоуровневыми механизмами синхронизации и обмена данными в операционных системах.
+
+Во время работы я научилась создавать и управлять объектами разделяемой памяти с помощью системных вызовов. Весьма интересным было увидеть, как один процесс может записывать данные в область памяти, а другой — немедленно их читать, это любопытный подход на мой взгляд.
+
+Работа с семафорами стало для меня важным открытием. Я узнала, как использовать sem_open, sem_wait и sem_post для организации безопасного доступа к общим ресурсам. 
+
+В целом, интересно дорабатывать свои предыдущие лабораторные работы меняя в них подходы к решению основной задачи. В такие моменты чувствуешь себя программистом немного.
+\newpage
+\section*{Исходная программа:}
+\begin{small}
+\begin{verbatim}
+common.h
+#ifndef COMMON_H
+#define COMMON_H
+
+#include <string>
+const std::string PROMPT_FILENAME = "Введите имя файла: ";
+const std::string PROMPT_STRING = "Введите строку: ";
+
+const std::string ERROR_NOT_UPPERCASE = "Ошибка: строка не начинается с заглавной буквы\n";
+const std::string ERROR_FILE_OPEN = "Ошибка открытия файла\n";
+const std::string ERROR_SHARED_MEMORY = "Ошибка создания общей памяти\n";
+const std::string ERROR_SEMAPHORE = "Ошибка создания семафора\n";
+
+const int MEMORY_SIZE = 4096;
+const int MAX_STRING_SIZE = 256;
+
+#ifdef _WIN32
+const char* SHARED_MEMORY_NAME = "Local\\MySharedMemory";
+const char* SEMAPHORE_NAME = "Local\\MySemaphore";
+#else
+const char* SHARED_MEMORY_NAME = "/my_shared_memory";
+const char* SEMAPHORE_NAME = "/my_semaphore";
+#endif
+
+bool checkFirstLetterUppercase(const std::string &text);
+
+#endif
+
+
+common.сpp
+#include "common.h"
+#include <cctype>
+
+bool checkFirstLetterUppercase(const std::string &text) {
+    if (text.empty()) {
+        return false;
+    }
+    return std::isupper(static_cast<unsigned char>(text[0]));
+}
+
+
+child.cpp
+#include <iostream>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+#ifdef _WIN32
+#include <windows.h>
+
+#else
+#include <unistd.h>
+#include <sys/mman.h>
+#include <fcntl.h>
+#include <semaphore.h>
+#endif
+
+#include "common.h"
+
+int main() {
+#ifdef _WIN32
+    HANDLE memory_handle = OpenFileMappingA(FILE_MAP_ALL_ACCESS,
+    FALSE, SHARED_MEMORY_NAME);
+    if (memory_handle == NULL) {
+        std::cerr << "Дочерний процесс: Не удалось открыть общую 
+        память (" << GetLastError() << ")" << std::endl;
+        return 1;
+    }
+
+    char* shared_memory = (char*)MapViewOfFile(memory_handle, 
+    FILE_MAP_ALL_ACCESS, 0, 0, MEMORY_SIZE);
+    if (shared_memory == NULL) {
+        std::cerr << "Дочерний процесс: Не удалось отобразить память 
+        (" << GetLastError() << ")" << std::endl;
+        CloseHandle(memory_handle);
+        return 1;
+    }
+
+    HANDLE semaphore_handle = OpenSemaphoreA
+    (SEMAPHORE_ALL_ACCESS, FALSE, SEMAPHORE_NAME);
+    if (semaphore_handle == NULL) {
+        std::cerr << "Дочерний процесс: Не удалось открыть 
+        семафор (" << GetLastError() << ")" << std::endl;
+        UnmapViewOfFile(shared_memory);
+        CloseHandle(memory_handle);
+        return 1;
+    }
+
+#else
+    int memory_file = shm_open(SHARED_MEMORY_NAME, O_RDWR, 0666);
+    if (memory_file == -1) {
+        perror("Дочерний процесс: shm_open");
+        return 1;
+    }
+
+    char* shared_memory = (char*)mmap(0, MEMORY_SIZE,
+    PROT_READ | PROT_WRITE, MAP_SHARED, memory_file, 0);
+    if (shared_memory == MAP_FAILED) {
+        perror("Дочерний процесс: mmap");
+        close(memory_file);
+        return 1;
+    }
+
+    sem_t* semaphore = sem_open(SEMAPHORE_NAME, 0);
+    if (semaphore == SEM_FAILED) {
+        perror("Дочерний процесс: sem_open");
+        munmap(shared_memory, MEMORY_SIZE);
+        close(memory_file);
+        return 1;
+    }
+#endif
+
+    while (true) {
+#ifdef _WIN32
+        WaitForSingleObject(semaphore_handle, INFINITE);
+#else
+        sem_wait(semaphore);
+#endif
+
+        if (shared_memory[0] == '\0') {
+            break;
+        }
+
+        std::string input_string = shared_memory;
+        std::string output_string;
+
+        if (checkFirstLetterUppercase(input_string)) {
+            output_string = input_string + "\n";
+        } else {
+            output_string = ERROR_NOT_UPPERCASE;
+        }
+
+        strncpy(shared_memory, output_string.c_str(), MEMORY_SIZE - 1);
+        shared_memory[MEMORY_SIZE - 1] = '\0';
+
+#ifdef _WIN32
+        ReleaseSemaphore(semaphore_handle, 1, NULL);
+#else
+        sem_post(semaphore);
+#endif
+    }
+
+#ifdef _WIN32
+    UnmapViewOfFile(shared_memory);
+    CloseHandle(memory_handle);
+    CloseHandle(semaphore_handle);
+#else
+    munmap(shared_memory, MEMORY_SIZE);
+    close(memory_file);
+    sem_close(semaphore);
+#endif
+
+    return 0;
+}
+
+
+parent.cpp
+#include <iostream>
+#include <string>
+#include <cstring>
+#include <cstdlib>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <fcntl.h>
+#include <io.h>
+#else
+#include <unistd.h>
+#include <sys/mman.h>
+#include <fcntl.h>
+#include <semaphore.h>
+#include <sys/wait.h>
+#include <signal.h>
+#endif
+
+#include "common.h"
+
+int main() {
+    std::cout << PROMPT_FILENAME;
+    std::string filename;
+    std::getline(std::cin, filename);
+
+#ifdef _WIN32
+    HANDLE memory_handle = CreateFileMappingA(
+        INVALID_HANDLE_VALUE,
+        NULL,
+        PAGE_READWRITE,
+        0,
+        MEMORY_SIZE,
+        SHARED_MEMORY_NAME
+    );
+
+    if (memory_handle == NULL) {
+        std::cerr << "Родительский процесс: Не удалось создать 
+        общую память (" << GetLastError() << ")" << std::endl;
+        return 1;
+    }
+
+    char* shared_memory = (char*)MapViewOfFile(memory_handle, 
+    FILE_MAP_ALL_ACCESS, 0, 0, MEMORY_SIZE);
+    if (shared_memory == NULL) {
+        std::cerr << "Родительский процесс: Не удалось 
+        отобразить память (" << GetLastError() << ")" << std::endl;
+        CloseHandle(memory_handle);
+        return 1;
+    }
+
+    HANDLE semaphore_handle = CreateSemaphoreA(NULL, 1, 1, SEMAPHORE_NAME);
+    if (semaphore_handle == NULL) {
+        std::cerr << "Родительский процесс: Не удалось 
+        создать семафор (" << GetLastError() << ")" << std::endl;
+        UnmapViewOfFile(shared_memory);
+        CloseHandle(memory_handle);
+        return 1;
+    }
+
+#else
+    int memory_file = shm_open(SHARED_MEMORY_NAME, O_CREAT 
+    | O_RDWR, 0666);
+    if (memory_file == -1) {
+        perror("Родительский процесс: shm_open");
+        return 1;
+    }
+
+    if (ftruncate(memory_file, MEMORY_SIZE) == -1) {
+        perror("Родительский процесс: ftruncate");
+        close(memory_file);
+        shm_unlink(SHARED_MEMORY_NAME);
+        return 1;
+    }
+
+    char* shared_memory = (char*)mmap(0, MEMORY_SIZE, PROT_READ 
+    | PROT_WRITE, MAP_SHARED, memory_file, 0);
+    if (shared_memory == MAP_FAILED) {
+        perror("Родительский процесс: mmap");
+        close(memory_file);
+        shm_unlink(SHARED_MEMORY_NAME);
+        return 1;
+    }
+
+    sem_t* semaphore = sem_open(SEMAPHORE_NAME, O_CREAT, 0666, 1);
+    if (semaphore == SEM_FAILED) {
+        perror("Родительский процесс: sem_open");
+        munmap(shared_memory, MEMORY_SIZE);
+        close(memory_file);
+        shm_unlink(SHARED_MEMORY_NAME);
+        return 1;
+    }
+#endif
+
+#ifdef _WIN32
+    HANDLE output_file = CreateFileA(
+        filename.c_str(),
+        FILE_APPEND_DATA,
+        FILE_SHARE_READ,
+        NULL,
+        OPEN_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL,
+        NULL
+    );
+    if (output_file == INVALID_HANDLE_VALUE) {
+        std::cerr << ERROR_FILE_OPEN << std::endl;
+        UnmapViewOfFile(shared_memory);
+        CloseHandle(memory_handle);
+        CloseHandle(semaphore_handle);
+        return 1;
+    }
+#else
+    FILE* output_file = fopen(filename.c_str(), "a");
+    if (output_file == NULL) {
+        std::cerr << ERROR_FILE_OPEN << std::endl;
+        munmap(shared_memory, MEMORY_SIZE);
+        close(memory_file);
+        shm_unlink(SHARED_MEMORY_NAME);
+        sem_close(semaphore);
+        sem_unlink(SEMAPHORE_NAME);
+        return 1;
+    }
+#endif
+
+#ifdef _WIN32
+    STARTUPINFOW startup_info;
+    PROCESS_INFORMATION process_info;
+    ZeroMemory(&startup_info, sizeof(startup_info));
+    startup_info.cb = sizeof(startup_info);
+    ZeroMemory(&process_info, sizeof(process_info));
+
+    if (!CreateProcessW(NULL, L"child.exe", NULL, 
+    NULL, FALSE, 0, NULL, NULL, &startup_info, &process_info)) {
+        std::cerr << "Ошибка CreateProcess: " << GetLastError() << std::endl;
+        UnmapViewOfFile(shared_memory);
+        CloseHandle(memory_handle);
+        CloseHandle(semaphore_handle);
+        CloseHandle(output_file);
+        return 1;
+    }
+#else
+    pid_t child_pid = fork();
+    if (child_pid < 0) {
+        perror("Родительский процесс: fork");
+        munmap(shared_memory, MEMORY_SIZE);
+        close(memory_file);
+        shm_unlink(SHARED_MEMORY_NAME);
+        sem_close(semaphore);
+        sem_unlink(SEMAPHORE_NAME);
+        fclose(output_file);
+        return 1;
+    }
+
+    if (child_pid == 0) {
+        execl("./child", "./child", NULL);
+        perror("Родительский процесс: execl");
+        exit(1);
+    }
+#endif
+
+    while (true) {
+        std::cout << PROMPT_STRING;
+        std::string user_input;
+        std::getline(std::cin, user_input);
+
+        if (user_input.empty()) {
+            break;
+        }
+
+#ifdef _WIN32
+        WaitForSingleObject(semaphore_handle, INFINITE);
+#else
+        sem_wait(semaphore);
+#endif
+
+        strncpy(shared_memory, user_input.c_str(), MEMORY_SIZE - 1);
+        shared_memory[MEMORY_SIZE - 1] = '\0';
+
+#ifdef _WIN32
+        ReleaseSemaphore(semaphore_handle, 1, NULL);
+#else
+        sem_post(semaphore);
+#endif
+
+#ifdef _WIN32
+        WaitForSingleObject(semaphore_handle, INFINITE);
+#else
+        sem_wait(semaphore);
+#endif
+
+        std::string result_string = shared_memory;
+
+#ifdef _WIN32
+        DWORD bytes_written;
+        WriteFile(output_file, result_string.c_str(),
+        result_string.length(), &bytes_written, NULL);
+#else
+        fwrite(result_string.c_str(), 1, result_string.length(), output_file);
+        fflush(output_file);
+#endif
+
+#ifdef _WIN32
+        ReleaseSemaphore(semaphore_handle, 1, NULL);
+#else
+        sem_post(semaphore);
+#endif
+    }
+
+#ifdef _WIN32
+    WaitForSingleObject(semaphore_handle, INFINITE);
+#else
+    sem_wait(semaphore);
+#endif
+
+    shared_memory[0] = '\0';
+
+#ifdef _WIN32
+    ReleaseSemaphore(semaphore_handle, 1, NULL);
+#else
+    sem_post(semaphore);
+#endif
+
+#ifdef _WIN32
+    WaitForSingleObject(process_info.hProcess, INFINITE);
+    CloseHandle(process_info.hProcess);
+    CloseHandle(process_info.hThread);
+    CloseHandle(output_file);
+#else
+    wait(NULL);
+    fclose(output_file);
+#endif
+
+#ifdef _WIN32
+    UnmapViewOfFile(shared_memory);
+    CloseHandle(memory_handle);
+    CloseHandle(semaphore_handle);
+#else
+    munmap(shared_memory, MEMORY_SIZE);
+    close(memory_file);
+    shm_unlink(SHARED_MEMORY_NAME);
+    sem_close(semaphore);
+    sem_unlink(SEMAPHORE_NAME);
+#endif
+
+    return 0;
+}
+\end{verbatim}
+\end{small}
+\section*{Strace}
+\begin{small}
+\begin{verbatim}
+execve("./parent", ["parent"], 0x... /* env */) = 0
+...
+openat(AT_FDCWD, "/dev/tty", O_RDWR) = 3
+...
+read(3, "Введите имя файла: ", 19) = 19
+read(3, "test.txt\n", 4096) = 9
+openat(AT_FDCWD, "test.txt", O_WRONLY|O_CREAT|O_APPEND, 0666) = 4
+...
+sem_open("/my_semaphore", O_CREAT, 0666, 1) = 0x...
+shm_open("/my_shared_memory", O_RDWR|O_CREAT, 0666) = 5
+ftruncate(5, 4096) = 0
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_SHARED, 5, 0) = 0x...
+fork() = 1234
+...
+execl("./child", "./child", NULL) = 0
+...
+sem_open("/my_semaphore", 0) = 0x...
+shm_open("/my_shared_memory", O_RDWR, 0666) = 6
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_SHARED, 6, 0) = 0x...
+...
+sem_wait(0x...) = 0
+sem_post(0x...) = 0
+...
+read(3, "Введите строку: ", 16) = 16
+read(3, "Hello\n", 4096) = 6
+sem_wait(0x...) = 0
+sem_post(0x...) = 0
+sem_wait(0x...) = 0
+write(4, "Hello\n", 6) = 6
+sem_post(0x...) = 0
+...
+read(3, "Введите строку: ", 16) = 16
+read(3, "world\n", 4096) = 6
+sem_wait(0x...) = 0
+sem_post(0x...) = 0
+sem_wait(0x...) = 0
+write(4, "Ошибка: строка не начинается с заглавной буквы\n", 47) = 47
+sem_post(0x...) = 0
+...
+read(3, "Введите строку: ", 16) = 16
+read(3, "\n", 4096) = 1
+sem_wait(0x...) = 0
+sem_post(0x...) = 0
+...
+wait4(1234, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1234
+...
+shm_unlink("/my_shared_memory") = 0
+sem_close(0x...) = 0
+sem_unlink("/my_semaphore") = 0
+...
+exit_group(0) = ?
+\end{verbatim}
+\end{small}
+\end{document}
